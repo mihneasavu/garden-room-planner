@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app">
+  <div class="app left-open right-open">
     <!-- TOP TOOLBAR -->
     <header class="topbar">
       <div class="brand">
@@ -19,6 +19,8 @@
       </div>
 
       <div class="toolbar-group">
+        <button id="toggleLibrary" class="btn" type="button" aria-controls="libraryPanel" aria-expanded="true">Library</button>
+        <button id="toggleInspector" class="btn" type="button" aria-controls="inspectorPanel" aria-expanded="true">Inspector</button>
         <div class="segmented" role="tablist" aria-label="View mode">
           <button id="btnView2D" class="active" type="button" title="Switch to 2D Plan (key: 2)">2D Plan</button>
           <button id="btnView3D" type="button" title="Switch to 3D View (key: 3)">3D View</button>
@@ -58,7 +60,7 @@
     </header>
 
     <!-- LEFT SIDEBAR: ITEM CATALOG -->
-    <aside class="sidebar sidebar-left">
+    <aside id="libraryPanel" class="sidebar sidebar-left">
       <div class="panel-header">
         <span class="panel-title">Item Library</span>
         <span class="mono" style="font-size:10px;color:#64748b;" id="catalogCount"></span>
@@ -78,6 +80,7 @@
       <!-- 2D Layer -->
       <div id="layer2D" class="view-layer active">
         <div class="floating-bar offset-ruler" id="bar2D">
+          <button id="touchMoveItems" class="btn btn-sm touch-only" type="button" aria-pressed="false">Move items</button>
           <button class="btn btn-sm" data-toggle="showGrid" type="button">Grid</button>
           <button class="btn btn-sm" data-toggle="showRulers" type="button">Rulers</button>
           <button class="btn btn-sm" data-toggle="showDims" type="button">Dims</button>
@@ -128,7 +131,7 @@
     </main>
 
     <!-- RIGHT SIDEBAR: ROOM & ITEM INSPECTOR -->
-    <aside class="sidebar sidebar-right">
+    <aside id="inspectorPanel" class="sidebar sidebar-right">
       <div class="panel-header">
         <span class="panel-title">Dimensions &amp; Inspector</span>
       </div>
@@ -191,6 +194,8 @@
 
   <!-- Classic script tags (100% compatible with file:// without a server) -->
   <script src="catalog.js"></script>
+  <script src="bike-model.js"></script>
+  <script src="touch-gestures.js"></script>
   <script src="geometry.js"></script>
   <script src="state.js"></script>
   <script src="renderer2d.js"></script>

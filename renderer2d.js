@@ -140,6 +140,60 @@
 
   Renderer2D.prototype._bindEvents = function () {
     const self = this;
+    let touchItem = null, touchOffset = null, touchHistory = false;
+    function touchWorld(p) {
+      const sp = self.getCanvasPoint({ clientX:p.x, clientY:p.y });
+      return self.screenToWorld(sp.x,sp.y);
+    }
+    function touchHit(p) {
+      const wp = touchWorld(p);
+      return window.GR_Geo.hitTest2D(wp.x,wp.y,self.store.state.room,
+        self.store.state.items,self.store.state.settings,Math.max(30,20/self.zoom));
+    }
+    window.GR_bindTouch(this.canvas, {
+      start: function (p) {
+        touchItem = self.touchMoveItems ? touchHit(p) : null;
+        touchHistory = false;
+        if (touchItem) {
+          const wp = touchWorld(p);
+          touchOffset = { x:wp.x-touchItem.x, y:wp.y-touchItem.y };
+          self.store.select(touchItem.id);
+        }
+      },
+      move: function (a,b) {
+        if (touchItem) {
+          const item = self.store.getItem(touchItem.id);
+          if (!item) return;
+          const def = window.GR_getCatalogItem(item.catalogId);
+          const wp = touchWorld(b), s = self.store.state.settings;
+          const step = s.snapEnabled ? s.snapStep : 1;
+          if (!touchHistory) { self.store.snapshot(); touchHistory = true; }
+          if (def.mount.startsWith('wall')) {
+            const proj = window.GR_Geo.projectToNearestWall(wp.x,wp.y,self.store.state.room);
+            self.store.updateItem(item.id,{wall:proj.wall,offset:window.GR_Geo.snap(proj.offset,step)},false);
+          } else {
+            self.store.updateItem(item.id,{
+              x:window.GR_Geo.snap(wp.x-touchOffset.x,step),
+              y:window.GR_Geo.snap(wp.y-touchOffset.y,step)
+            },false);
+          }
+        } else {
+          self.camX -= (b.x-a.x)/self.zoom;
+          self.camY -= (b.y-a.y)/self.zoom;
+          self.render();
+        }
+      },
+      pinch: function (a,b,ratio) {
+        const sp = self.getCanvasPoint({clientX:a.x,clientY:a.y});
+        self.zoomBy(ratio,sp.x,sp.y);
+        self.camX -= (b.x-a.x)/self.zoom;
+        self.camY -= (b.y-a.y)/self.zoom;
+        self.render();
+      },
+      tap: function (p) { const hit = touchHit(p); self.store.select(hit ? hit.id : null); self.render(); },
+      cancel: function () { touchItem = null; },
+      end: function () { touchItem = null; }
+    });
 
     this.canvas.addEventListener('pointerdown', function (e) {
       if (e.button === 1 || e.button === 2 || self.spaceDown) {
@@ -868,7 +922,18 @@
       ctx.strokeRect(-hw - 26, -hd - 26, drawW + 52, drawD + 52);
     }
 
-    if (sym === 'heater') {
+    if (sym === 'road-bike') {
+      ctx.fillStyle = 'rgba(225,29,72,0.08)';
+      ctx.strokeStyle = isSel ? '#2563eb' : '#e11d48';
+      ctx.lineWidth = lw;
+      ctx.fillRect(-hw, -hd, drawW, drawD);
+      ctx.strokeRect(-hw, -hd, drawW, drawD);
+      ctx.fillStyle = '#18202b';
+      ctx.fillRect(-hw, -16, drawW*0.40, 32);
+      ctx.fillRect(hw-drawW*0.40, -16, drawW*0.40, 32);
+      ctx.fillRect(-drawW*0.28, -65, 230, 130);
+      ctx.fillRect(drawW*0.26, -hd, 35, drawD);
+    } else if (sym === 'heater') {
       ctx.fillStyle = '#fee2e2';
       ctx.strokeStyle = '#dc2626';
       ctx.lineWidth = lw * 1.2;

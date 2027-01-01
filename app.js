@@ -67,6 +67,43 @@
 
   r3d = new window.GR_Renderer3D($('canvas3d'), $('overlay3d'), Store);
 
+  const app = document.querySelector('.app');
+  const compact = window.matchMedia('(max-width: 800px)');
+  function resizeView() {
+    requestAnimationFrame(function () {
+      r2d.resize();
+      r3d.resize();
+      if (currentView === '2d') r2d.render();
+      else r3d.render();
+    });
+  }
+  function panel(side, open) {
+    app.classList.toggle(side + '-open',open);
+    const button = $(side === 'left' ? 'toggleLibrary' : 'toggleInspector');
+    button.setAttribute('aria-expanded',String(open));
+    if (open && compact.matches) panel(side === 'left' ? 'right' : 'left',false);
+  }
+  function setPanelsForScreen() {
+    panel('left',!compact.matches);
+    panel('right',!compact.matches);
+    resizeView();
+  }
+  $('toggleLibrary').addEventListener('click',function () {
+    panel('left',!app.classList.contains('left-open'));
+    resizeView();
+  });
+  $('toggleInspector').addEventListener('click',function () {
+    panel('right',!app.classList.contains('right-open'));
+    resizeView();
+  });
+  $('touchMoveItems').addEventListener('click',function () {
+    r2d.touchMoveItems = !r2d.touchMoveItems;
+    this.setAttribute('aria-pressed',String(r2d.touchMoveItems));
+    this.classList.toggle('active-toggle',r2d.touchMoveItems);
+  });
+  compact.addEventListener('change',setPanelsForScreen);
+  setPanelsForScreen();
+
   // -------------------------------------------------------------------------
   // Catalog Rendering
   // -------------------------------------------------------------------------
@@ -146,6 +183,7 @@
           }
           Store.addItem(it.id, overrides);
           if (currentView !== '2d') setView('2d');
+          if (compact.matches) { panel('left',false); resizeView(); }
         });
 
         list.appendChild(btn);

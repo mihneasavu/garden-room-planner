@@ -190,6 +190,9 @@
     this.active = false;
     this.rafPending = false;
     this.labels = [];
+    this.sceneDirty = true;
+    this.sceneViewKey = '';
+    store.subscribe(() => { this.sceneDirty = true; });
 
     this._initGL();
     this._bindEvents();
@@ -338,6 +341,25 @@
   Renderer3D.prototype._bindEvents = function () {
     const self = this;
     const el = this.overlay; // sits on top of WebGL canvas
+    function pan(dx,dy) {
+      const scale = self.distance * 0.0014;
+      const co = Math.cos(self.yaw), si = Math.sin(self.yaw);
+      self.target[0] -= dx * co * scale;
+      self.target[2] += dx * si * scale;
+      self.target[1] += dy * scale;
+    }
+    window.GR_bindTouch(el, {
+      move: function (a,b) {
+        self.yaw -= (b.x-a.x)*0.0075;
+        self.pitch = Math.max(0.05,Math.min(1.53,self.pitch+(b.y-a.y)*0.0068));
+        self.requestRender();
+      },
+      pinch: function (a,b,ratio) {
+        pan(b.x-a.x,b.y-a.y);
+        self.distance = Math.max(1.2,Math.min(28,self.distance/ratio));
+        self.requestRender();
+      }
+    });
 
     el.addEventListener('pointerdown', function (e) {
       self.dragging = true;
@@ -355,11 +377,7 @@
       self.lastPt = { x: e.clientX, y: e.clientY };
 
       if (self.panning) {
-        const panScale = self.distance * 0.0014;
-        const cosY = Math.cos(self.yaw), sinY = Math.sin(self.yaw);
-        self.target[0] -= (dx * cosY) * panScale;
-        self.target[2] += (dx * sinY) * panScale;
-        self.target[1] += dy * panScale;
+        pan(dx,dy);
       } else {
         self.yaw -= dx * 0.0075;
         self.pitch = Math.max(0.05, Math.min(1.53, self.pitch + dy * 0.0068));
@@ -742,8 +760,43 @@
     }
   };
 
+  // Place the shared bike mesh in world coordinates.
+  function addBikeMesh(b, center, base, yaw, it, isSel, faces) {
+    const co = Math.cos(yaw), si = Math.sin(yaw);
+    function transform(p) {
+      const x = p[0] * it.width / 1690, y = p[1] * it.height / 980, z = p[2] * it.depth / 440;
+      return [center[0] + x*co + z*si, base+y, center[2] - x*si + z*co];
+    }
+    for (const face of faces || window.GR_Bike.getMesh()) {
+      const p = face.p.map(transform);
+      const u = p[1].map((n,i) => n-p[0][i]), v = p[2].map((n,i) => n-p[0][i]);
+      const n = normalize3(cross3(u,v));
+      const col = hexToRgb(isSel ? '#60a5fa' : face.color);
+      for (const point of p) b.opaque.push(...point, ...n, ...col, 1);
+    }
+  }
+
   Renderer3D.prototype._addWallFixture3D = function (b, it, def, room, d, isSel) {
     const fr = window.GR_Geo.getWallItemFrame(it, room);
+    if (def.symbol === 'road-bike') {
+      const center = mmTo3(fr.cx, fr.cy, 0, d);
+      const yaw = (it.wall === 'east' || it.wall === 'west') ? Math.PI/2 : 0;
+      const count = def.mesh === 'road-bike-stack' ? 2 : 1;
+      const bikeHeight = count === 2 ? it.height * 980 / 2060 : it.height;
+      for (let level = 0; level < count; level++) {
+        const base = it.elevation + level * (it.height - bikeHeight);
+        addBikeMesh(b, center, base/1000, yaw,
+          { width:it.width, height:bikeHeight, depth:it.depth }, isSel);
+        // Each bicycle has its own pair of rack arms.
+        for (const side of [-1,1]) {
+          const x = center[0] + side*it.width/1000*0.19*Math.cos(yaw) - fr.nx*it.depth/2000;
+          const z = center[2] - side*it.width/1000*0.19*Math.sin(yaw) - fr.ny*it.depth/2000;
+          b.addBox(x, (base+bikeHeight*0.58)/1000, z,
+            0.06, 0.05, 0.12, '#475569', { yaw: yaw });
+        }
+      }
+      return;
+    }
     const zMid = it.elevation + it.height / 2;
     const c3 = mmTo3(fr.cx, fr.cy, zMid, d);
     const yaw = this._wallYaw(it.wall);
@@ -804,92 +857,22 @@
       const o = Object.assign({ yaw: yaw }, opts || {});
       b.addBox(c3[0] + lx * cos + lz * sin, ly, c3[2] - lx * sin + lz * cos, sx, sy, sz, isSel ? '#60a5fa' : col, o);
     }
-    // Upright handle/bar and clean 2-step line tube for the sleek diamond bike frame
-    function putWheel(wx, wz, radius, tireThick, colTire) {
-      const segs = 14;
-      const center = [c3[0] + wx * cos + wz * sin, radius, c3[2] - wx * sin + wz * cos];
-      const r = radius - tireThick / 2;
-      for (let i = 0; i < segs; i++) {
-        const a0 = (i / segs) * Math.PI * 2;
-        const a1 = ((i + 1) / segs) * Math.PI * 2;
-        const p0 = [center[0] + Math.cos(a0) * r * cos, center[1] + Math.sin(a0) * r, center[2] - Math.cos(a0) * r * sin];
-        const p1 = [center[0] + Math.cos(a1) * r * cos, center[1] + Math.sin(a1) * r, center[2] - Math.cos(a1) * r * sin];
-        b.addLine(p0, p1, hexToRgb(colTire || '#0f172a'), 1);
-      }
-      // Subtle hub box + slim spokes
-      put(wx, radius, wz, 0.04, 0.04, 0.05, '#94a3b8', { edges: false });
-      put(wx, radius, wz, radius * 1.9, 0.012, 0.012, '#64748b', { edges: false });
-      put(wx, radius, wz, 0.012, radius * 1.9, 0.012, '#64748b', { edges: false });
-    }
-    function addTube(lx0, ly0, lz0, lx1, ly1, lz1, thick, col) {
-      // Emit segmented crisp tube points along the true diagonal (no solid rectangle!)
-      const dx = lx1 - lx0, dy = ly1 - ly0, dz = lz1 - lz0;
-      const len = Math.hypot(dx, dy, dz);
-      const steps = Math.max(4, Math.ceil(len / 0.055));
-      for (let i = 0; i < steps; i++) {
-        const t = (i + 0.5) / steps;
-        const sx = lx0 + dx * t;
-        const sy = ly0 + dy * t;
-        const sz = lz0 + dz * t;
-        put(sx, sy, sz, thick * 1.6, thick * 1.15, thick, col, { edges: false });
-      }
-    }
-
     if (def.symbol === 'mat') {
       const edgeCol = def.id === 'wahoo-floormat' ? [0.01, 0.52, 0.78] : [0.22, 0.28, 0.36];
       put(0, Math.max(h / 2, 0.004), 0, w, Math.max(h, 0.008), dp, '#334155', {
         edgeColor: edgeCol, edgeAlpha: 0.9,
       });
     } else if (def.symbol === 'road-bike') {
-      const wr = 0.34;
-      const rx = -0.50;
-      const fx =  0.50;
-      putWheel(rx, 0, wr, 0.032, '#0f172a');
-      putWheel(fx, 0, wr, 0.032, '#0f172a');
-      put(rx, 0.018, 0, 0.24, 0.036, 0.036, '#0f172a', { edges: false });
-      put(rx, wr * 2 - 0.018, 0, 0.24, 0.036, 0.036, '#0f172a', { edges: false });
-      put(fx, 0.018, 0, 0.24, 0.036, 0.036, '#0f172a', { edges: false });
-      put(fx, wr * 2 - 0.018, 0, 0.24, 0.036, 0.036, '#0f172a', { edges: false });
-      const bbX = -0.09, bbY = 0.28;
-      const stX = -0.22, stY = 0.78;
-      const htX =  0.34, htY = 0.80;
-      addTube(rx, wr, 0, bbX, bbY, 0, 0.024, '#e11d48');
-      addTube(rx, wr, 0, stX, stY, 0, 0.022, '#e11d48');
-      addTube(bbX, bbY, 0, stX, stY, 0, 0.034, '#e11d48');
-      addTube(bbX, bbY, 0, htX, htY, 0, 0.038, '#e11d48');
-      addTube(stX, stY, 0, htX, htY, 0, 0.032, '#e11d48');
-      addTube(fx, wr, 0, htX, htY, 0, 0.030, '#1e293b');
-      put(stX - 0.03, 0.85, 0, 0.026, 0.16, 0.026, '#334155');
-      put(stX - 0.05, 0.93, 0, 0.26, 0.04, 0.14, '#0f172a');
-      put(htX + 0.06, 0.88, 0, 0.11, 0.032, 0.032, '#334155');
-      put(htX + 0.10, 0.89, 0, 0.036, 0.036, dp, '#0f172a');
-      put(htX + 0.14, 0.93, -dp / 2 + 0.018, 0.09, 0.07, 0.032, '#334155');
-      put(htX + 0.14, 0.93,  dp / 2 - 0.018, 0.09, 0.07, 0.032, '#334155');
+      addBikeMesh(b, c3, 0, yaw, it, isSel);
     } else if (def.symbol === 'kickr-setup') {
       put(0, 0.004, 0, w, 0.008, dp, '#27303f', { edgeColor: [0.01, 0.52, 0.78], edgeAlpha: 0.95 });
-      const kx = -w / 2 + 0.39;
-      put(kx - 0.17, 0.04, 0, 0.08, 0.08, 0.711, '#1e293b');
-      put(kx + 0.02, 0.05, 0, 0.44, 0.09, 0.12, '#1e293b');
-      put(kx, 0.25, 0, 0.30, 0.34, 0.18, '#0f172a');
-      put(kx, 0.27, 0.10, 0.22, 0.22, 0.025, '#0284c7');
-      const fx = -w / 2 + 1.35;
-      put(fx, 0.03, 0, 0.255, 0.06, 0.14, '#475569');
-      putWheel(fx, 0, 0.34, 0.032, '#0f172a');
-      put(fx, 0.05, 0, 0.22, 0.036, 0.036, '#0f172a', { edges: false });
-      put(fx, 0.68, 0, 0.22, 0.036, 0.036, '#0f172a', { edges: false });
-      const bbX = kx + 0.41, bbY = 0.29;
-      const stX = kx + 0.28, stY = 0.79;
-      const htX = fx - 0.16, htY = 0.81;
-      addTube(kx, 0.34, 0, bbX, bbY, 0, 0.024, '#e11d48');
-      addTube(kx, 0.34, 0, stX, stY, 0, 0.022, '#e11d48');
-      addTube(bbX, bbY, 0, stX, stY, 0, 0.034, '#e11d48');
-      addTube(bbX, bbY, 0, htX, htY, 0, 0.038, '#e11d48');
-      addTube(stX, stY, 0, htX, htY, 0, 0.032, '#e11d48');
-      addTube(fx, 0.34, 0, htX, htY, 0, 0.030, '#1e293b');
-      put(stX - 0.05, 0.93, 0, 0.26, 0.04, 0.14, '#0f172a');
-      put(htX + 0.10, 0.90, 0, 0.036, 0.036, 0.44, '#0f172a');
-      put(htX + 0.14, 0.94, -0.20, 0.09, 0.07, 0.032, '#334155');
-      put(htX + 0.14, 0.94,  0.20, 0.09, 0.07, 0.032, '#334155');
+      const xs = w / 1.981, ys = h / 0.98, zs = dp / 0.914;
+      const axle = -w / 2 + 0.39 * xs;
+      function along(x) { return [c3[0] + x*cos, 0, c3[2] - x*sin]; }
+      const scale = { width: 1690*xs, height: 980*ys, depth: 440*zs };
+      addBikeMesh(b, along(axle), 0, yaw, scale, isSel, window.GR_Bike.getTrainerMesh());
+      put(axle + 1.02*xs, 0.0215*ys, 0, 0.255*xs, 0.035*ys, 0.14*zs, '#475569');
+      addBikeMesh(b, along(axle + 0.51*xs), 0.035*ys, yaw, scale, isSel, window.GR_Bike.getMesh(true));
     } else if (def.symbol === 'speediance') {
       const tz = -dp / 2 + 0.185;
       put(0, h / 2, tz, w, h, 0.37, '#1e293b');
@@ -965,6 +948,14 @@
   // -------------------------------------------------------------------------
   // Render frame
   // -------------------------------------------------------------------------
+  Renderer3D.prototype.requestRender = function () {
+    if (this.rafPending) return;
+    this.rafPending = true;
+    requestAnimationFrame(() => {
+      this.rafPending = false;
+      if (this.active) this.render();
+    });
+  };
   Renderer3D.prototype.render = function () {
     if (!this.gl) {
       this._renderFallback();
@@ -972,7 +963,19 @@
     }
     const gl = this.gl;
     const eye = this._getEye();
-    this._buildScene(eye);
+    const state = this.store.state;
+    const cut = state.settings.wallMode === 'cutaway';
+    const key = cut ? [
+      eye[0] > state.room.extWidth*0.00042,
+      eye[0] < -state.room.extWidth*0.00042,
+      eye[2] > state.room.extDepth*0.00042,
+      eye[2] < -state.room.extDepth*0.00042
+    ].join(',') : 'full';
+    if (this.sceneDirty || key !== this.sceneViewKey) {
+      this._buildScene(eye);
+      this.sceneDirty = false;
+      this.sceneViewKey = key;
+    }
 
     const aspect = Math.max(0.1, this.width / Math.max(1, this.height));
     const proj = mat4Perspective(42 * Math.PI / 180, aspect, 0.1, 80);
