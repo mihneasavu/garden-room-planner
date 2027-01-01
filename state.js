@@ -17,6 +17,12 @@
   }
 
   function normalizeLegacySocket(it) {
+    if (it.catalogId === 'speediance-gm3-folded') {
+      it.catalogId = 'speediance-gm3';
+      it.folded = true;
+      it.unfoldedSize = it.unfoldedSize || {width:690,depth:1220,height:1850};
+      if (it.label === 'GM3 Fold') it.label = 'GM3';
+    }
     if (it.catalogId === 'socket-double-usb') {
       it.catalogId = 'socket-double';
       if (it.label === '2G+U') it.label = '2G';
@@ -58,6 +64,10 @@
       openAngle: typeof o.openAngle === 'number' ? o.openAngle : ((def.defaults && def.defaults.openAngle) || 28),
       circuit: typeof o.circuit === 'string' ? o.circuit : ((def.defaults && def.defaults.circuit) || ''),
       notes: typeof o.notes === 'string' ? o.notes : '',
+      ...(def.defaults?.foldedSize ? {
+        folded: !!o.folded,
+        ...(o.unfoldedSize ? {unfoldedSize:clone(o.unfoldedSize)} : {})
+      } : {}),
     };
   }
 
@@ -264,6 +274,18 @@
       window.GR_Geo.clampItem(it, this.state.room);
       this.emit('item');
       return it;
+    },
+
+    toggleFold(id) {
+      const it = this.getItem(id);
+      const def = it && window.GR_getCatalogItem(it.catalogId);
+      if (!def?.defaults?.foldedSize) return false;
+      this.snapshot();
+      window.GR_Folding.toggle(it, def);
+      window.GR_Geo.clampItem(it, this.state.room);
+      this.selectedId = id;
+      this.emit('item');
+      return true;
     },
 
     deleteItem(id) {

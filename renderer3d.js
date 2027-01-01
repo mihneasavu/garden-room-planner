@@ -349,6 +349,7 @@
       self.target[1] += dy * scale;
     }
     window.GR_bindTouch(el, {
+      tap: function (p) { self._handleClick(p.x,p.y); },
       move: function (a,b) {
         self.yaw -= (b.x-a.x)*0.0075;
         self.pitch = Math.max(0.05,Math.min(1.53,self.pitch+(b.y-a.y)*0.0068));
@@ -362,6 +363,7 @@
     });
 
     el.addEventListener('pointerdown', function (e) {
+      self.clickStart = {x:e.clientX,y:e.clientY,primary:e.button === 0 && !e.shiftKey};
       self.dragging = true;
       self.panning = (e.button === 1 || e.button === 2 || e.shiftKey);
       self.lastPt = { x: e.clientX, y: e.clientY };
@@ -387,6 +389,9 @@
 
     function end(e) {
       if (self.dragging) {
+        if (e.type === 'pointerup' && self.clickStart?.primary &&
+          Math.hypot(e.clientX-self.clickStart.x,e.clientY-self.clickStart.y) < 5)
+          self._handleClick(e.clientX,e.clientY);
         self.dragging = false;
         try { el.releasePointerCapture(e.pointerId); } catch (_) {}
         el.style.cursor = 'grab';
@@ -402,6 +407,39 @@
       self.distance = Math.max(1.2, Math.min(28, self.distance * factor));
       self.render();
     }, { passive: false });
+  };
+
+  Renderer3D.prototype._handleClick = function (clientX, clientY) {
+    const s = this.store.state;
+    if (!this.active) return;
+    if (!this.pickVP || s.settings.showFraming || !s.settings.showFurniture) {
+      this.store.select(null);
+      return;
+    }
+    const rect = this.overlay.getBoundingClientRect();
+    const x = clientX-rect.left, y = clientY-rect.top;
+    const d = window.GR_Geo.getRoomDims(s.room);
+    let hit = null, nearest = Infinity;
+    for (const it of s.items) {
+      const def = window.GR_getCatalogItem(it.catalogId);
+      if (!def?.defaults?.foldedSize) continue;
+      const c = mmTo3(it.x,it.y,0,d), a = -(it.rot || 0)*Math.PI/180;
+      const co = Math.cos(a), si = Math.sin(a), points = [];
+      for (const lx of [-it.width/2000,it.width/2000])
+        for (const lz of [-it.depth/2000,it.depth/2000])
+          for (const ly of [0,it.height/1000]) {
+            const p = projectPoint(this.pickVP,[c[0]+lx*co+lz*si,ly,c[2]-lx*si+lz*co],this.width,this.height);
+            if (p) points.push(p);
+          }
+      if (!points.length) continue;
+      const xs = points.map(p=>p.x), ys = points.map(p=>p.y);
+      if (x < Math.min(...xs)-4 || x > Math.max(...xs)+4 ||
+          y < Math.min(...ys)-4 || y > Math.max(...ys)+4) continue;
+      const distance = Math.min(...points.map(p=>p.w));
+      if (distance < nearest) { nearest = distance; hit = it; }
+    }
+    if (hit) this.store.toggleFold(hit.id);
+    else this.store.select(null);
   };
 
   Renderer3D.prototype._getEye = function () {
@@ -926,6 +964,7 @@
   };
 
   Renderer3D.prototype._addFloorItem3D = function (b, it, def, d, isSel) {
+    if (it.folded && def.symbol === 'speediance') def = Object.assign({},def,{symbol:'speediance-folded'});
     const w = it.width / 1000;
     const h = it.height / 1000;
     const dp = it.depth / 1000;
@@ -987,6 +1026,28 @@
       put(0,0.05,0,w,0.10,dp,'#273344');
       // Folded platform sits at the front, leaving the upper frame open.
       put(0,h*0.27,dp/2-0.035,w*0.96,h*0.49,0.07,'#334155');
+    } else if (def.symbol === 'treadmill') {
+      if (it.folded) {
+        put(0,0.07,0,w,0.14,dp,'#334155');
+        put(w*0.36,h*0.47,0,0.075,h*0.90,dp*0.80,'#475569');
+        put(-w*0.12,h*0.39,0,w*0.13,h*0.70,dp*0.78,'#1e293b');
+        for (const side of [-1,1]) {
+          put(-w*0.12,h*0.39,side*dp*0.41,w*0.16,h*0.70,dp*0.08,'#64748b');
+          put(w*0.24,h*0.76,side*dp*0.40,w*0.28,0.055,0.055,'#1e293b');
+        }
+        put(w*0.36,h*0.94,0,w*0.17,h*0.08,dp*0.92,'#1e293b');
+        put(w*0.36,h*0.985,0,w*0.11,0.012,dp*0.47,'#38bdf8',{edges:false});
+      } else {
+      put(0,0.07,0,w,0.14,dp,'#334155');
+      put(-w*0.08,0.145,0,w*0.76,0.025,dp*0.74,'#1e293b');
+      for (const side of [-1,1]) {
+        put(-w*0.08,0.15,side*dp*0.43,w*0.82,0.035,dp*0.10,'#64748b');
+        put(w*0.36,h*0.47,side*dp*0.40,0.075,h*0.90,0.075,'#475569');
+        put(w*0.25,h*0.76,side*dp*0.40,w*0.25,0.055,0.055,'#1e293b');
+      }
+      put(w*0.36,h*0.94,0,w*0.17,h*0.08,dp*0.92,'#1e293b');
+      put(w*0.36,h*0.985,0,w*0.11,0.012,dp*0.47,'#38bdf8',{edges:false});
+      }
     } else if (def.symbol === 'bench') {
       put(0, 0.04, -dp / 2 + 0.12, w + 0.08, 0.06, 0.06, '#1e293b');
       put(0, 0.04,  dp / 2 - 0.12, w + 0.08, 0.06, 0.06, '#1e293b');
@@ -1081,6 +1142,7 @@
     const proj = mat4Perspective(42 * Math.PI / 180, aspect, 0.1, 80);
     const view = mat4LookAt(eye, this.target, [0, 1, 0]);
     const mvp = mat4Mul(proj, view);
+    this.pickVP = mvp;
 
     // Crisp sky-tinted background
     gl.clearColor(0.91, 0.94, 0.97, 1);

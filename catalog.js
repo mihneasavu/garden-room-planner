@@ -459,6 +459,22 @@
       description: 'Official WFKICKRMAT trainer floor mat (78"×36" / 1981×914×6 mm)',
     },
     {
+      id: 'treadmill-generic',
+      name: 'Treadmill (Folding)',
+      shortLabel: 'Treadmill',
+      category: 'gym',
+      mount: 'floor',
+      width: 1800,
+      height: 1450,
+      depth: 850,
+      elevation: 0,
+      color: '#334155',
+      symbol: 'treadmill',
+      mesh: 'treadmill',
+      description: 'Folding treadmill, approx. 1800 × 850 × 1450 mm in use and 1170 × 850 × 1500 mm folded.',
+      defaults: { folded:false, foldedSize:{width:1170,depth:850,height:1500}, hingeAxis:'x' },
+    },
+    {
       id: 'speediance-gm3',
       name: 'Speediance Gym Monster 3',
       shortLabel: 'GM3',
@@ -471,24 +487,8 @@
       color: '#1e293b',
       symbol: 'speediance',
       mesh: 'speediance',
-      defaults: { folded: false },
-      description: 'Gym Monster 3 / 3S unfolded. Blue rear gap ≥100 mm per manual; amber dashed exercise area is an estimate.',
-    },
-    {
-      id: 'speediance-gm3-folded',
-      name: 'Speediance GM3 (Folded)',
-      shortLabel: 'GM3 Fold',
-      category: 'gym',
-      mount: 'floor',
-      width: 690,
-      height: 1850,
-      depth: 370,
-      elevation: 0,
-      color: '#334155',
-      symbol: 'speediance-folded',
-      mesh: 'speediance-folded',
-      defaults: { folded: true },
-      description: 'Gym Monster 3 / 3S upright folded storage footprint (690×370×1850 mm)',
+      description: 'Gym Monster 3 / 3S. Click in 3D to fold or unfold. Blue rear gap ≥100 mm per manual; amber exercise area is estimated.',
+      defaults: { folded:false, foldedSize:{width:690,depth:370,height:1850}, hingeAxis:'rear-y' },
     },
     {
       id: 'speediance-bench',
@@ -617,6 +617,7 @@
   }
   // Older layouts may still reference the former USB variant.
   window.GR_CATALOG_MAP['socket-double-usb'] = window.GR_CATALOG_MAP['socket-double'];
+  window.GR_CATALOG_MAP['speediance-gm3-folded'] = window.GR_CATALOG_MAP['speediance-gm3'];
 
   window.GR_getCatalogItem = function (id) {
     return window.GR_CATALOG_MAP[id] || null;

@@ -1069,6 +1069,7 @@
   };
 
   Renderer2D.prototype._drawFloorItem = function (ctx, it, def, isSel, isHover, s, room) {
+    if (it.folded && def.symbol === 'speediance') def = Object.assign({},def,{symbol:'speediance-folded'});
     const hw = it.width / 2;
     const hh = it.depth / 2;
     const lw = Math.max(1.2 / this.zoom, 7);
@@ -1283,6 +1284,34 @@
       ctx.strokeRect(-hw, -hh, it.width, it.depth);
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(-260, hh - 55, 520, 28);
+    } else if (def.symbol === 'treadmill') {
+      if (it.folded) {
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = lw;
+        ctx.fillRect(-hw,-hh,it.width,it.depth);
+        ctx.strokeRect(-hw,-hh,it.width,it.depth);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-it.width*0.18,-it.depth*0.39,it.width*0.13,it.depth*0.78);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(hw-it.width*0.2,-hh,it.width*0.2,it.depth);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(hw-it.width*0.13,-it.depth*0.23,it.width*0.07,it.depth*0.46);
+      } else {
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = lw;
+      ctx.fillRect(-hw,-hh,it.width,it.depth);
+      ctx.strokeRect(-hw,-hh,it.width,it.depth);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-hw+it.width*0.06,-hh+it.depth*0.13,it.width*0.72,it.depth*0.74);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(hw-it.width*0.18,-hh,it.width*0.18,it.depth);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(hw-it.width*0.25,-hh*0.85,it.width*0.08,it.depth*0.85);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(hw-it.width*0.235,-hh*0.5,it.width*0.045,it.depth*0.5);
+      }
     } else if (def.symbol === 'bench') {
       // Foot frame bars
       ctx.fillStyle = '#1e293b';

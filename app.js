@@ -420,6 +420,9 @@
     if (isFloor) {
       html += '<button id="btnInsRotate" class="btn btn-sm" type="button">Rotate 90°</button>';
     }
+    if (def.defaults?.foldedSize) {
+      html += '<button id="btnInsFold" class="btn btn-sm" type="button">' + (it.folded ? 'Unfold' : 'Fold') + '</button>';
+    }
     html +=
       '<button id="btnInsDup" class="btn btn-sm" type="button">Duplicate</button>' +
       '<button id="btnInsDel" class="btn btn-sm btn-danger" type="button">Delete</button>' +
@@ -482,6 +485,8 @@
       Store.updateItem(it.id, { offset: span / 2 }, true);
     });
     const btnRotate = $('btnInsRotate');
+    const btnFold = $('btnInsFold');
+    if (btnFold) btnFold.addEventListener('click', function () { Store.toggleFold(it.id); });
     if (btnRotate) btnRotate.addEventListener('click', function () {
       Store.updateItem(it.id, { rot: ((it.rot || 0) + 90) % 360 }, true);
     });
