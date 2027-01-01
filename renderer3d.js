@@ -438,7 +438,7 @@
     // 1. Subtle ground plane + true 1m / 0.5m square grid
     if (s.show3DGrid) {
       const extent = Math.ceil(Math.max(extWm, extDm) / 2) + 3;
-      const gY = -0.095;
+      const gY = s.showFraming ? -0.4 : -0.095;
       // Soft lawn/patio backdrop tile
       b.addBox(0, gY - 0.02, 0, extent * 2 + 2, 0.04, extent * 2 + 2, '#dde5dc', { edges: false });
       for (let i = -extent; i <= extent; i++) {
@@ -456,11 +456,13 @@
     }
 
     // 2. Foundation slab + finished interior timber floor
+    if (!s.showFraming) {
     b.addBox(0, -0.055, 0, extWm + 0.18, 0.08, extDm + 0.18, '#94a3b8', { edgeAlpha: 0.3 });
     b.addBox(0, -0.01, 0, intWm + 0.02, 0.02, intDm + 0.02, '#dfd0b8', { edges: false });
     // Subtle oak plank lines on interior floor
     for (let x = -intWm / 2 + 0.25; x < intWm / 2; x += 0.25) {
       b.addLine([x, 0.002, -intDm / 2], [x, 0.002, intDm / 2], [0.65, 0.53, 0.38], 0.25);
+    }
     }
 
     // 3. Determine cutaway walls (if wallMode === 'cutaway', fade walls facing camera)
@@ -483,7 +485,7 @@
 
     // 4. Walls with REAL cutout openings
     const walls = window.GR_Geo.WALLS;
-    for (let wi = 0; wi < walls.length; wi++) {
+    for (let wi = 0; !s.showFraming && wi < walls.length; wi++) {
       const wall = walls[wi];
       const includeCorners = (wall === 'north' || wall === 'south');
       const isGhost = !!wallCut[wall];
@@ -542,8 +544,22 @@
       }
     }
 
+    if (s.showFraming) {
+      const openings = {};
+      for (const wall of walls) openings[wall] = window.GR_Geo.getWallOpenings(wall,state.items);
+      const members = window.GR_Framing.build(room,s.frameSpacing === 600 ? 600 : 400,openings);
+      const colors = { stud:'#c79a62', plate:'#ae804b', lintel:'#b68b56',
+        joist:'#c1955c', blocking:'#d4aa71' };
+      for (const m of members) {
+        const c = mmTo3(m.x,m.y,m.z,d);
+        b.addBox(c[0],c[1],c[2],m.sx/1000,m.sz/1000,m.sy/1000,colors[m.kind],
+          { edgeAlpha:0.3 });
+      }
+      // A translucent deck shows the platform between walls and joists.
+      b.addBox(0,-0.009,0,extWm,0.018,extDm,'#d9bb8c',{alpha:0.14,edges:false});
+    }
     // 5. Roof (Open / Glass / Solid modern flat roof with overhang & dark fascia)
-    if (s.roofMode !== 'open') {
+    if (!s.showFraming && s.roofMode !== 'open') {
       const ovSide = 0.18;
       const ovFront = 0.38;
       const roofT = 0.22;
@@ -572,6 +588,7 @@
     const selId = this.store.selectedId;
 
     for (let i = 0; i < state.items.length; i++) {
+      if (s.showFraming) break;
       const it = state.items[i];
       const def = window.GR_getCatalogItem(it.catalogId);
       if (!def) continue;

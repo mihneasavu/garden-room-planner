@@ -71,6 +71,8 @@
         doorOpenPct: 35,      // 0..100
         show3DGrid: true,
         show3DLabels: true,
+        showFraming: false,
+        frameSpacing: 400,
       },
       items: [
         // Front (South) wall: outward French door + left exterior light + right exterior light

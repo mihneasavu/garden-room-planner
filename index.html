@@ -124,7 +124,16 @@
           <div class="divider-v" style="height:16px;"></div>
           <button class="btn btn-sm" data-toggle="show3DGrid" type="button">Grid</button>
           <button class="btn btn-sm" data-toggle="show3DLabels" type="button">Labels</button>
+          <div class="divider-v" style="height:16px;"></div>
+          <button class="btn btn-sm" data-toggle="showFraming" type="button" title="Show illustrative wall and floor framing">Framing</button>
+          <label class="inline-ctl">Centres
+            <select id="frameSpacing">
+              <option value="400">400 mm</option>
+              <option value="600">600 mm</option>
+            </select>
+          </label>
         </div>
+        <div id="framingNote" class="framing-note hidden">Illustrative framing · 38 × 89 studs / 47 × 145 joists · sizes and joints require structural design</div>
         <canvas id="canvas3d"></canvas>
         <canvas id="overlay3d"></canvas>
       </div>
@@ -158,6 +167,7 @@
             </div>
           </div>
           <div id="roomComputed" class="computed-pill"></div>
+          <button id="btnOptimize" class="btn optimize-button" type="button">Optimize dimensions</button>
         </section>
 
         <!-- Selected Item Inspector -->
@@ -192,10 +202,59 @@
     </footer>
   </div>
 
+  <dialog id="optimizeDialog" class="optimize-dialog">
+    <div class="dialog-heading">
+      <h2>Optimize dimensions</h2>
+      <button id="closeOptimize" class="btn" type="button" aria-label="Close">×</button>
+    </div>
+    <p>Compare nearby room sizes using sheet coverage and perimeter timber estimates.</p>
+    <div class="grid-2">
+      <div class="field full">
+        <label for="sheetPreset">Sheet size</label>
+        <select id="sheetPreset">
+          <option value="2440,1220">OSB / plywood · 2440 × 1220 mm</option>
+          <option value="2400,1200">Plasterboard · 2400 × 1200 mm</option>
+          <option value="custom">Custom size</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sheetLength">Sheet length (mm)</label>
+        <input id="sheetLength" type="number" min="100" max="10000" value="2440" />
+      </div>
+      <div class="field">
+        <label for="sheetWidth">Sheet width (mm)</label>
+        <input id="sheetWidth" type="number" min="100" max="10000" value="1220" />
+      </div>
+      <div class="field">
+        <label for="stockLength">Timber length (mm)</label>
+        <input id="stockLength" type="number" min="100" max="12000" step="50" value="4800" />
+      </div>
+      <div class="field">
+        <label for="optTolerance">Max change per dimension</label>
+        <select id="optTolerance">
+          <option value="50">50 mm</option>
+          <option value="100">100 mm</option>
+          <option value="150" selected>150 mm</option>
+          <option value="250">250 mm</option>
+          <option value="500">500 mm</option>
+        </select>
+      </div>
+      <label class="opt-check full"><input id="optHeight" type="checkbox" checked /> Include ceiling height</label>
+    </div>
+    <div id="optResult" class="opt-result" aria-live="polite"></div>
+    <p class="opt-note">Estimates cover one rectangular floor or roof surface, four external walls and two perimeter plates. They exclude openings, overhangs, kerf and joint design. Check actual stock and structural requirements before building.</p>
+    <div class="dialog-actions">
+      <button id="applyOptimize" class="btn btn-primary" type="button">Apply dimensions</button>
+      <button id="cancelOptimize" class="btn" type="button">Cancel</button>
+    </div>
+  </dialog>
+
   <!-- Classic script tags (100% compatible with file:// without a server) -->
   <script src="catalog.js"></script>
   <script src="bike-model.js"></script>
   <script src="touch-gestures.js"></script>
+  <script src="dimension-optimizer.js"></script>
+  <script src="framing.js"></script>
   <script src="geometry.js"></script>
   <script src="state.js"></script>
   <script src="renderer2d.js"></script>

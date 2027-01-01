@@ -27,6 +27,30 @@ removed for the direct-drive trainer.
   - MeacoCool Pro portable AC units (`9k/10k` & `12k` BTU) with dynamic `Ø150 mm` rear exhaust duct and through-wall vent sleeve
 - **Persistence**: Local auto-save (`localStorage`), undo/redo (`Ctrl+Z` / `Ctrl+Y`), and JSON export/import.
 
+## Framing view
+
+In **3D**, select **Framing** to see the wall and suspended timber floor layout.
+The view shows alternating corner plate laps, corner backing, paired opening
+studs, schematic lintels and sills, perimeter rim members, joists and blocking.
+Choose 400 or 600 mm centres. Finishes, roof and placed items are hidden in this
+view. The translucent layer marks the floor deck.
+
+The model uses illustrative 38 × 89 mm wall studs (limited by wall thickness)
+and 47 × 145 mm joists. It does not size members, specify fixings, check loads,
+provide foundations or certify connections. Have a structural designer verify
+spans, openings, bracing, anchorage and corner details for the actual build.
+See [TRADA timber frame guidance](https://trada.co.uk/start-here/timber-frame-construction/)
+and [NHBC external timber framed walls](https://nhbc-standards.co.uk/downloads/2025/NHBC-Standards-2025-Chapter-6-2.pdf).
+
+## Dimension optimizer
+
+The **Optimize dimensions** button in the room inspector compares nearby
+external widths and depths and, optionally, ceiling heights. Choose a UK sheet
+preset or enter custom dimensions, set the timber stock length and maximum
+change per dimension, then review the proposal before applying it. Changes can
+be undone. Estimates use simple rectangular coverage and perimeter plates and
+exclude openings, overhangs, saw kerf and structural joints.
+
 ## Touch and small screens
 
 Use **Library** and **Inspector** to open or close the side panels. On small

@@ -251,6 +251,8 @@
     snapSelect.value = s.snapEnabled ? String(s.snapStep) : '0';
     doorSlider.value = String(s.doorOpenPct);
     doorPctLabel.textContent = s.doorOpenPct + '%';
+    $('frameSpacing').value = String(s.frameSpacing || 400);
+    $('framingNote').classList.toggle('hidden',!s.showFraming);
     bar2D.classList.toggle('offset-ruler', !!s.showRulers);
   }
 
@@ -590,6 +592,9 @@
     doorPctLabel.textContent = val + '%';
     Store.updateSettings({ doorOpenPct: val });
   });
+  $('frameSpacing').addEventListener('change',function () {
+    Store.updateSettings({ frameSpacing:Number(this.value) });
+  });
 
   // Room dimension inputs
   function bindRoomInput(el, field) {
@@ -605,6 +610,73 @@
   bindRoomInput(inpExtD, 'extDepth');
   bindRoomInput(inpWallT, 'wallThickness');
   bindRoomInput(inpCeilH, 'ceilingHeight');
+
+  const optDialog = $('optimizeDialog');
+  let optProposal = null;
+  function updateOptimization() {
+    const options = {
+      length: Number($('sheetLength').value),
+      width: Number($('sheetWidth').value),
+      stock: Number($('stockLength').value),
+      tolerance: Number($('optTolerance').value),
+      adjustHeight: $('optHeight').checked
+    };
+    optProposal = null;
+    $('applyOptimize').disabled = true;
+    const result = $('optResult');
+    if (options.length < 100 || options.length > 10000 || options.width < 100 ||
+        options.width > 10000 || options.stock < 100 || options.stock > 12000) {
+      result.textContent = 'Enter valid sheet and timber dimensions.';
+      return;
+    }
+    const proposal = window.GR_Optimizer.optimize(Store.state.room,options);
+    if (!proposal) { result.textContent = 'No valid dimensions found.'; return; }
+    const room = Store.state.room, best = proposal.best;
+    const change = (a,b) => b === a ? String(a) : a + ' → ' + b + ' (' + (b>a ? '+' : '') + (b-a) + ')';
+    const waste = e => (e.waste/e.area*100).toFixed(1) + '%';
+    const timber = e => (e.timberWaste/1000).toFixed(2) + ' m';
+    const rows = [
+      ['Width (mm)',change(room.extWidth,best.width)],
+      ['Depth (mm)',change(room.extDepth,best.depth)],
+      ['Height (mm)',change(room.ceilingHeight,best.height)],
+      ['Sheets',proposal.before.sheets + ' → ' + best.estimate.sheets],
+      ['Sheet surplus / area',waste(proposal.before) + ' → ' + waste(best.estimate)],
+      ['Timber lengths',proposal.before.lengths + ' → ' + best.estimate.lengths],
+      ['Timber surplus',timber(proposal.before) + ' → ' + timber(best.estimate)]
+    ];
+    result.innerHTML = '<table><thead><tr><th>Measure</th><th>Current → proposed</th></tr></thead><tbody>' +
+      rows.map(row => '<tr><td>' + row[0] + '</td><td>' + row[1] + '</td></tr>').join('') + '</tbody></table>';
+    optProposal = best;
+    $('applyOptimize').disabled = best.width === room.extWidth && best.depth === room.extDepth &&
+      best.height === room.ceilingHeight;
+  }
+  $('btnOptimize').addEventListener('click',function () {
+    updateOptimization();
+    optDialog.showModal();
+  });
+  $('sheetPreset').addEventListener('change',function () {
+    if (this.value !== 'custom') {
+      const sizes = this.value.split(',');
+      $('sheetLength').value = sizes[0];
+      $('sheetWidth').value = sizes[1];
+    }
+    updateOptimization();
+  });
+  ['sheetLength','sheetWidth','stockLength','optTolerance','optHeight'].forEach(function (id) {
+    $(id).addEventListener('input',function () {
+      if (id === 'sheetLength' || id === 'sheetWidth') $('sheetPreset').value = 'custom';
+      updateOptimization();
+    });
+  });
+  $('closeOptimize').addEventListener('click',() => optDialog.close());
+  $('cancelOptimize').addEventListener('click',() => optDialog.close());
+  $('applyOptimize').addEventListener('click',function () {
+    if (!optProposal) return;
+    Store.updateRoom({extWidth:optProposal.width,extDepth:optProposal.depth,
+      ceilingHeight:optProposal.height},true);
+    optDialog.close();
+    r2d.fitToRoom();
+  });
 
   // Save / Load JSON / Sample / Clear
   $('btnExport').addEventListener('click', function () {
