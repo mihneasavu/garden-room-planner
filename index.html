@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Garden Room Planner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- TOP TOOLBAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">GR</div>
+        <div class="brand-text">
+          <span class="brand-title">Garden Room Planner</span>
+          <span class="brand-sub">True-scale mm layout · Offline 2D + 3D</span>
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <div class="segmented" role="tablist" aria-label="View mode">
+          <button id="btnView2D" class="active" type="button" title="Switch to 2D Plan (key: 2)">2D Plan</button>
+          <button id="btnView3D" type="button" title="Switch to 3D View (key: 3)">3D View</button>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <button id="btnUndo" class="btn" type="button" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="btnRedo" class="btn" type="button" title="Redo (Ctrl+Y)">Redo</button>
+
+        <div class="divider-v"></div>
+
+        <div id="tools2D" class="toolbar-group">
+          <button id="btnZoomOut" class="btn" type="button" title="Zoom out">−</button>
+          <button id="btnFit" class="btn" type="button" title="Fit shed to view (key: F)">Fit</button>
+          <button id="btnZoomIn" class="btn" type="button" title="Zoom in">+</button>
+        </div>
+
+        <div id="tools3D" class="toolbar-group hidden">
+          <button class="btn btn-sm" data-preset="iso" type="button">Iso</button>
+          <button class="btn btn-sm" data-preset="front" type="button">Front</button>
+          <button class="btn btn-sm" data-preset="back" type="button">Back</button>
+          <button class="btn btn-sm" data-preset="left" type="button">Left</button>
+          <button class="btn btn-sm" data-preset="right" type="button">Right</button>
+          <button class="btn btn-sm" data-preset="top" type="button">Top</button>
+          <button class="btn btn-sm" data-preset="inside" type="button">Inside</button>
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <button id="btnExport" class="btn" type="button" title="Save layout to a .json file">Save JSON</button>
+        <button id="btnImport" class="btn" type="button" title="Load layout from a .json file">Load JSON</button>
+        <input id="fileImport" type="file" accept=".json,application/json" class="hidden" />
+        <button id="btnReset" class="btn" type="button" title="Restore starter garden room">Sample</button>
+        <button id="btnClear" class="btn btn-danger" type="button" title="Remove all placed items">Clear</button>
+      </div>
+    </header>
+
+    <!-- LEFT SIDEBAR: ITEM CATALOG -->
+    <aside class="sidebar sidebar-left">
+      <div class="panel-header">
+        <span class="panel-title">Item Library</span>
+        <span class="mono" style="font-size:10px;color:#64748b;" id="catalogCount"></span>
+      </div>
+      <div class="search-box">
+        <input id="catalogSearch" type="text" placeholder="Filter items…" autocomplete="off" />
+      </div>
+      <div id="catalogList" class="panel-scroll"></div>
+      <div class="sidebar-footer">
+        Click or drag any item onto the 2D plan.<br />
+        Add future items in <code>catalog.js</code>.
+      </div>
+    </aside>
+
+    <!-- CENTER VIEWPORT -->
+    <main class="viewport">
+      <!-- 2D Layer -->
+      <div id="layer2D" class="view-layer active">
+        <div class="floating-bar offset-ruler" id="bar2D">
+          <button class="btn btn-sm" data-toggle="showGrid" type="button">Grid</button>
+          <button class="btn btn-sm" data-toggle="showRulers" type="button">Rulers</button>
+          <button class="btn btn-sm" data-toggle="showDims" type="button">Dims</button>
+          <button class="btn btn-sm" data-toggle="showHeights" type="button">Heights</button>
+          <button class="btn btn-sm" data-toggle="showSwings" type="button">Swings</button>
+          <button class="btn btn-sm" data-toggle="showLabels" type="button">Labels</button>
+          <button class="btn btn-sm" data-toggle="showFurniture" type="button">Fixtures</button>
+          <button class="btn btn-sm" data-toggle="showCeiling" type="button">Lights</button>
+          <div class="divider-v" style="height:16px;"></div>
+          <label class="inline-ctl">
+            Snap
+            <select id="snapSelect">
+              <option value="0">Off</option>
+              <option value="10">10 mm</option>
+              <option value="25">25 mm</option>
+              <option value="50" selected>50 mm</option>
+              <option value="100">100 mm</option>
+            </select>
+          </label>
+        </div>
+        <canvas id="canvas2d"></canvas>
+      </div>
+
+      <!-- 3D Layer -->
+      <div id="layer3D" class="view-layer">
+        <div class="floating-bar" id="bar3D">
+          <span style="font-size:11px;font-weight:700;color:#64748b;">Roof:</span>
+          <button class="btn btn-sm" data-roof="open" type="button">Open</button>
+          <button class="btn btn-sm" data-roof="glass" type="button">Glass</button>
+          <button class="btn btn-sm" data-roof="solid" type="button">Solid</button>
+          <div class="divider-v" style="height:16px;"></div>
+          <span style="font-size:11px;font-weight:700;color:#64748b;">Walls:</span>
+          <button class="btn btn-sm" data-wallmode="cutaway" type="button" title="Lowers camera-facing wall so you can see inside">Cutaway</button>
+          <button class="btn btn-sm" data-wallmode="full" type="button">Full</button>
+          <div class="divider-v" style="height:16px;"></div>
+          <label class="inline-ctl">
+            Doors
+            <input id="doorSlider" type="range" min="0" max="100" value="35" />
+            <span class="mono" id="doorPctLabel" style="width:30px;">35%</span>
+          </label>
+          <div class="divider-v" style="height:16px;"></div>
+          <button class="btn btn-sm" data-toggle="show3DGrid" type="button">Grid</button>
+          <button class="btn btn-sm" data-toggle="show3DLabels" type="button">Labels</button>
+        </div>
+        <canvas id="canvas3d"></canvas>
+        <canvas id="overlay3d"></canvas>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: ROOM & ITEM INSPECTOR -->
+    <aside class="sidebar sidebar-right">
+      <div class="panel-header">
+        <span class="panel-title">Dimensions &amp; Inspector</span>
+      </div>
+      <div class="panel-scroll">
+        <!-- Room Dimensions -->
+        <section class="card">
+          <h3 class="card-title">Garden Room Shell (mm)</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="inpExtW">External Width</label>
+              <input id="inpExtW" type="number" step="50" min="1200" max="20000" />
+            </div>
+            <div class="field">
+              <label for="inpExtD">External Depth</label>
+              <input id="inpExtD" type="number" step="50" min="1200" max="20000" />
+            </div>
+            <div class="field">
+              <label for="inpWallT">Wall Thickness</label>
+              <input id="inpWallT" type="number" step="10" min="40" max="600" />
+            </div>
+            <div class="field">
+              <label for="inpCeilH">Ceiling Height</label>
+              <input id="inpCeilH" type="number" step="50" min="1800" max="5000" />
+            </div>
+          </div>
+          <div id="roomComputed" class="computed-pill"></div>
+        </section>
+
+        <!-- Selected Item Inspector -->
+        <section class="card">
+          <h3 class="card-title">
+            <span>Selected Item</span>
+            <span id="selMountTag" class="cat-badge hidden"></span>
+          </h3>
+          <div id="inspectorBody"></div>
+        </section>
+
+        <!-- Build Summary -->
+        <section class="card">
+          <h3 class="card-title">Schedule / Counts</h3>
+          <div id="summaryBody" class="summary-grid"></div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- STATUS BAR -->
+    <footer class="statusbar">
+      <div class="status-group">
+        <span id="statusCursor" class="mono">x: — · y: —</span>
+        <span id="statusZoom" class="mono"></span>
+        <span id="statusSel"></span>
+      </div>
+      <div class="status-group" style="color:#64748b;">
+        <span>Auto-saved locally</span>
+        <span>·</span>
+        <span>Keys: <b>2/3</b> View · <b>F</b> Fit · <b>R</b> Rotate · <b>Arrows</b> Nudge · <b>Alt</b> Free drag · <b>Del</b> Remove</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Classic script tags (100% compatible with file:// without a server) -->
+  <script src="catalog.js"></script>
+  <script src="geometry.js"></script>
+  <script src="state.js"></script>
+  <script src="renderer2d.js"></script>
+  <script src="renderer3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
