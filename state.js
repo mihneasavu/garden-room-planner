@@ -16,6 +16,25 @@
     return (prefix || 'it') + '_' + Date.now().toString(36) + '_' + (uidCounter++);
   }
 
+  function normalizeLegacySocket(it) {
+    if (it.catalogId === 'socket-double-usb') {
+      it.catalogId = 'socket-double';
+      if (it.label === '2G+U') it.label = '2G';
+    }
+    return it;
+  }
+
+  function arrangeDownlights(state) {
+    const lights = state.items.filter(it => window.GR_getCatalogItem(it.catalogId)?.symbol === 'downlight');
+    const positions = window.GR_LightingGrid.positions(lights.length,state.room);
+    lights.forEach((it,i) => {
+      if (!positions[i]) return;
+      Object.assign(it,positions[i]);
+      window.GR_Geo.clampItem(it,state.room);
+    });
+    return lights.length;
+  }
+
   function createItem(catalogId, overrides) {
     const def = window.GR_getCatalogItem(catalogId);
     if (!def) throw new Error('Unknown catalog item: ' + catalogId);
@@ -91,7 +110,7 @@
         // Power sockets around inner perimeter
         createItem('socket-double',     { wall: 'west',  offset: 650,  elevation: 300, label: '2G' }),
         createItem('socket-double',     { wall: 'west',  offset: 2050, elevation: 300, label: '2G' }),
-        createItem('socket-double-usb', { wall: 'north', offset: 1200, elevation: 1050, label: '2G+U' }),
+        createItem('socket-double',     { wall: 'north', offset: 1200, elevation: 1050, label: '2G' }),
         createItem('socket-data',       { wall: 'north', offset: 1500, elevation: 1050, label: 'CAT6' }),
         createItem('socket-double',     { wall: 'north', offset: 3600, elevation: 300, label: '2G' }),
         createItem('socket-double',     { wall: 'south', offset: 750,  elevation: 300, label: '2G' }),
@@ -130,9 +149,13 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.room && Array.isArray(parsed.items)) {
+          parsed.items.forEach(normalizeLegacySocket);
           // Merge default settings so newly added flags exist
           const def = getDefaultState();
           parsed.settings = Object.assign({}, def.settings, parsed.settings || {});
+          // Recover lights hidden by an older saved visibility setting.
+          if (parsed.items.some(it => window.GR_getCatalogItem(it.catalogId)?.mount === 'ceiling'))
+            parsed.settings.showCeiling = true;
           // Filter out any unknown catalogIds gracefully
           parsed.items = parsed.items.filter(function (it) {
             return !!window.GR_getCatalogItem(it.catalogId);
@@ -224,8 +247,10 @@
     addItem(catalogId, overrides) {
       this.snapshot();
       const it = createItem(catalogId, overrides);
+      if (window.GR_getCatalogItem(catalogId).mount === 'ceiling') this.state.settings.showCeiling = true;
       window.GR_Geo.clampItem(it, this.state.room);
       this.state.items.push(it);
+      if (window.GR_getCatalogItem(catalogId).symbol === 'downlight') arrangeDownlights(this.state);
       this.selectedId = it.id;
       this.emit('add');
       return it;
@@ -245,7 +270,8 @@
       const idx = this.state.items.findIndex(function (it) { return it.id === id; });
       if (idx === -1) return false;
       this.snapshot();
-      this.state.items.splice(idx, 1);
+      const removed = this.state.items.splice(idx, 1)[0];
+      if (window.GR_getCatalogItem(removed.catalogId)?.symbol === 'downlight') arrangeDownlights(this.state);
       if (this.selectedId === id) this.selectedId = null;
       this.emit('delete');
       return true;
@@ -269,6 +295,7 @@
     updateRoom(patch, recordHistory) {
       if (recordHistory) this.snapshot();
       const r = this.state.room;
+      const oldFootprint = [r.extWidth,r.extDepth,r.wallThickness].join(',');
       Object.assign(r, patch);
       r.extWidth = Math.max(1200, Math.min(20000, Math.round(r.extWidth)));
       r.extDepth = Math.max(1200, Math.min(20000, Math.round(r.extDepth)));
@@ -284,7 +311,16 @@
       for (let i = 0; i < this.state.items.length; i++) {
         window.GR_Geo.clampItem(this.state.items[i], r);
       }
+      if (oldFootprint !== [r.extWidth,r.extDepth,r.wallThickness].join(',')) arrangeDownlights(this.state);
       this.emit('room');
+    },
+
+    gridDownlights() {
+      if (!this.state.items.some(it => window.GR_getCatalogItem(it.catalogId)?.symbol === 'downlight')) return;
+      this.snapshot();
+      arrangeDownlights(this.state);
+      this.state.settings.showCeiling = true;
+      this.emit('item');
     },
 
     updateSettings(patch) {
@@ -324,7 +360,9 @@
       this.state.settings = Object.assign({}, def.settings, parsed.settings || {});
       this.state.items = parsed.items.filter(function (it) {
         return !!window.GR_getCatalogItem(it.catalogId);
-      });
+      }).map(normalizeLegacySocket);
+      if (this.state.items.some(it => window.GR_getCatalogItem(it.catalogId)?.mount === 'ceiling'))
+        this.state.settings.showCeiling = true;
       for (let i = 0; i < this.state.items.length; i++) {
         window.GR_Geo.clampItem(this.state.items[i], this.state.room);
       }

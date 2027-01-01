@@ -626,6 +626,13 @@ canvas#overlay3d {
   pointer-events: none;
   z-index: 2;
 }
+.lights-recovery {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+}
 .btn[aria-expanded="false"] { color: var(--text-soft); }
 .btn[aria-expanded="true"] { border-color: #93c5fd; color: var(--accent-dark); }
 @media (max-width: 1080px) {

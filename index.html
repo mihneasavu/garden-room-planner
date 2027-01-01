@@ -51,6 +51,7 @@
       </div>
 
       <div class="toolbar-group">
+        <button id="btnPlanExport" class="btn" type="button">Export plan</button>
         <button id="btnExport" class="btn" type="button" title="Save layout to a .json file">Save JSON</button>
         <button id="btnImport" class="btn" type="button" title="Load layout from a .json file">Load JSON</button>
         <input id="fileImport" type="file" accept=".json,application/json" class="hidden" />
@@ -89,6 +90,7 @@
           <button class="btn btn-sm" data-toggle="showLabels" type="button">Labels</button>
           <button class="btn btn-sm" data-toggle="showFurniture" type="button">Fixtures</button>
           <button class="btn btn-sm" data-toggle="showCeiling" type="button">Lights</button>
+          <button id="gridDownlights" class="btn btn-sm" type="button" title="Redistribute all downlights evenly">Grid lights</button>
           <div class="divider-v" style="height:16px;"></div>
           <label class="inline-ctl">
             Snap
@@ -102,6 +104,7 @@
           </label>
         </div>
         <canvas id="canvas2d"></canvas>
+        <button id="showLights2D" class="btn lights-recovery hidden" type="button">Ceiling lights hidden · Show lights</button>
       </div>
 
       <!-- 3D Layer -->
@@ -124,6 +127,7 @@
           <div class="divider-v" style="height:16px;"></div>
           <button class="btn btn-sm" data-toggle="show3DGrid" type="button">Grid</button>
           <button class="btn btn-sm" data-toggle="show3DLabels" type="button">Labels</button>
+          <button class="btn btn-sm" data-toggle="showCeiling" type="button">Lights</button>
           <div class="divider-v" style="height:16px;"></div>
           <button class="btn btn-sm" data-toggle="showFraming" type="button" title="Show illustrative wall and floor framing">Framing</button>
           <label class="inline-ctl">Centres
@@ -136,6 +140,7 @@
         <div id="framingNote" class="framing-note hidden">Illustrative framing · 38 × 89 studs / 47 × 145 joists · sizes and joints require structural design</div>
         <canvas id="canvas3d"></canvas>
         <canvas id="overlay3d"></canvas>
+        <button id="showLights3D" class="btn lights-recovery hidden" type="button">Ceiling lights hidden · Show lights</button>
       </div>
     </main>
 
@@ -202,6 +207,21 @@
     </footer>
   </div>
 
+  <dialog id="planExportDialog" class="optimize-dialog">
+    <div class="dialog-heading">
+      <h2>Export plan</h2>
+      <button id="closePlanExport" class="btn" type="button" aria-label="Close">×</button>
+    </div>
+    <p>Export the complete 2D plan with room dimensions and an item schedule.</p>
+    <label class="opt-check"><input id="exportSchedule" type="checkbox" checked /> Include item schedule</label>
+    <p class="opt-note">PDF opens a print-ready report. Choose Save as PDF in the print dialog.</p>
+    <div class="dialog-actions">
+      <button id="exportPdf" class="btn btn-primary" type="button">PDF / Print</button>
+      <button id="exportPng" class="btn" type="button">Download PNG</button>
+    </div>
+    <p id="exportMessage" role="status"></p>
+  </dialog>
+
   <dialog id="optimizeDialog" class="optimize-dialog">
     <div class="dialog-heading">
       <h2>Optimize dimensions</h2>
@@ -256,9 +276,11 @@
   <script src="dimension-optimizer.js"></script>
   <script src="framing.js"></script>
   <script src="geometry.js"></script>
+  <script src="lighting-grid.js"></script>
   <script src="state.js"></script>
   <script src="renderer2d.js"></script>
   <script src="renderer3d.js"></script>
+  <script src="plan-export.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

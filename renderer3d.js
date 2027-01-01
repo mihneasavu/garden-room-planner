@@ -588,10 +588,10 @@
     const selId = this.store.selectedId;
 
     for (let i = 0; i < state.items.length; i++) {
-      if (s.showFraming) break;
       const it = state.items[i];
       const def = window.GR_getCatalogItem(it.catalogId);
       if (!def) continue;
+      if (s.showFraming && def.mount !== 'ceiling') continue;
       if (def.mount === 'floor' && !s.showFurniture) continue;
       if (def.mount === 'ceiling' && !s.showCeiling) continue;
 
@@ -795,6 +795,64 @@
 
   Renderer3D.prototype._addWallFixture3D = function (b, it, def, room, d, isSel) {
     const fr = window.GR_Geo.getWallItemFrame(it, room);
+    if (['socket-double','socket-single','socket-outdoor'].includes(def.symbol)) {
+      const c = mmTo3(fr.cx,fr.cy,it.elevation+it.height/2,d);
+      // Local +Z faces the room for interior sockets and outdoors for exterior ones.
+      const yaw = this._wallYaw(it.wall) + (def.mount === 'wall-exterior' ? 0 : Math.PI);
+      const co = Math.cos(yaw), si = Math.sin(yaw);
+      const w = it.width/1000, h = it.height/1000, dep = it.depth/1000;
+      function part(x,y,z,sx,sy,sz,col,edges) {
+        b.addBox(c[0]+x*co+z*si,c[1]+y,c[2]-x*si+z*co,
+          sx,sy,sz,col,{yaw,edges:edges !== false});
+      }
+      const outdoor = def.symbol === 'socket-outdoor';
+      const plate = isSel ? '#93c5fd' : outdoor ? '#64748b' : '#f4f3ee';
+      part(0,0,0,w,h,dep,plate,false);
+      const sx = w/(def.symbol === 'socket-single' ? 0.086 : outdoor ? 0.155 : 0.146);
+      const sy = h/(outdoor ? 0.115 : 0.086);
+      const face = dep/2+0.0006;
+      const groups = def.symbol === 'socket-single' ? [0] : [-w*0.235,w*0.235];
+      const normal = [si,0,co], ink = hexToRgb('#242a30');
+      function slot(x,y,width,height) {
+        function p(lx,ly) {
+          return [c[0]+lx*co+face*si,c[1]+ly,c[2]-lx*si+face*co];
+        }
+        b._pushQuad(b.opaque,p(x-width/2,y-height/2),p(x+width/2,y-height/2),
+          p(x+width/2,y+height/2),p(x-width/2,y+height/2),normal,ink,1);
+      }
+      for (const x of groups) {
+        slot(x,0.006*sy,0.0045*sx,0.009*sy);
+        slot(x-0.009*sx,-0.007*sy,0.0072*sx,0.0042*sy);
+        slot(x+0.009*sx,-0.007*sy,0.0072*sx,0.0042*sy);
+      }
+      if (this.store.state.settings.show3DLabels) {
+        b.labels.push({pos:[c[0]+si*0.06,c[1]+h/2+0.08,c[2]+co*0.06],
+          normal:[si,0,co],text:(it.label || def.shortLabel)+' · '+it.elevation,
+          color:isSel ? '#1d4ed8' : def.color});
+      }
+      return;
+    }
+    if (def.symbol === 'wall-shelf') {
+      const c = mmTo3(fr.cx,fr.cy,0,d);
+      const yaw = this._wallYaw(it.wall);
+      const w = it.width/1000, dep = it.depth/1000, h = it.height/1000;
+      const base = it.elevation/1000, board = Math.min(0.028,h*0.3);
+      b.addBox(c[0],base+h-board/2,c[2],w,board,dep,isSel ? '#60a5fa' : '#c49a67',{yaw});
+      // L brackets sit against the wall and under the shelf.
+      for (const side of [-1,1]) {
+        const along = side*w*0.35;
+        const bx = c[0]+along*Math.cos(yaw), bz = c[2]-along*Math.sin(yaw);
+        const backX = bx-fr.nx*(dep/2-0.015), backZ = bz-fr.ny*(dep/2-0.015);
+        b.addBox(backX,base+(h-board)/2,backZ,0.025,h-board,0.025,'#475569',{yaw});
+        const armX = bx-fr.nx*dep*0.07, armZ = bz-fr.ny*dep*0.07;
+        b.addBox(armX,base+h-board-0.012,armZ,0.025,0.024,dep*0.82,'#475569',{yaw});
+      }
+      if (this.store.state.settings.show3DLabels) {
+        b.labels.push({pos:[c[0],base+h+0.1,c[2]],text:it.label || def.shortLabel,
+          color:isSel ? '#1d4ed8' : def.color});
+      }
+      return;
+    }
     if (def.symbol === 'road-bike') {
       const center = mmTo3(fr.cx, fr.cy, 0, d);
       const yaw = (it.wall === 'east' || it.wall === 'west') ? Math.PI/2 : 0;
@@ -850,16 +908,20 @@
   };
 
   Renderer3D.prototype._addCeilingLight3D = function (b, it, def, d, roofMode, isSel) {
-    const z = roofMode === 'open' ? (d.ceilH - 120) : (d.ceilH - 18);
-    const c3 = mmTo3(it.x, it.y, z, d);
-    const s = Math.max(it.width / 1000, 0.14);
-    b.addBox(c3[0], c3[1], c3[2], s, 0.032, s, isSel ? '#2563eb' : '#fef08a', {
-      edgeColor: [0.78, 0.56, 0.02],
-      edgeAlpha: 0.85,
-    });
-    if (roofMode === 'open') {
-      // Subtle stem up to ceiling datum so elevation is readable
-      b.addLine([c3[0], c3[1], c3[2]], [c3[0], d.ceilH / 1000, c3[2]], [0.78, 0.56, 0.02], 0.4);
+    const c = mmTo3(it.x,it.y,d.ceilH-12,d);
+    const r = Math.max(0.025,it.width/2000);
+    const col = hexToRgb(isSel ? '#60a5fa' : '#fef3a3');
+    const rim = hexToRgb('#b8963b');
+    function p(rad,a,y) { return [c[0]+rad*Math.cos(a),y,c[2]+rad*Math.sin(a)]; }
+    for (let i=0;i<20;i++) {
+      const a = i*Math.PI/10, next = (i+1)*Math.PI/10;
+      // Two faces keep the recessed light visible from above and below.
+      for (const sign of [-1,1]) {
+        const y = c[1]+sign*0.003, n = [0,sign,0];
+        for (const v of [[c[0],y,c[2]],p(r*0.82,a,y),p(r*0.82,next,y)])
+          b.opaque.push(...v,...n,...col,1);
+        b._pushQuad(b.opaque,p(r*0.82,a,y),p(r,a,y),p(r,next,y),p(r*0.82,next,y),n,rim,1);
+      }
     }
   };
 
@@ -874,6 +936,29 @@
       const o = Object.assign({ yaw: yaw }, opts || {});
       b.addBox(c3[0] + lx * cos + lz * sin, ly, c3[2] - lx * sin + lz * cos, sx, sy, sz, isSel ? '#60a5fa' : col, o);
     }
+    function putSpeedianceFrame() {
+      const rear = -dp/2;
+      const frameDepth = Math.min(0.13,dp*0.4);
+      const railZ = rear+frameDepth/2+0.025;
+      const railW = w*0.13;
+      const railX = w/2-railW/2;
+      // Open welded frame with two uprights and a top cross member.
+      for (const side of [-1,1]) {
+        put(side*railX,h/2,railZ,railW,h,frameDepth,'#273344');
+        put(side*railX,h*0.51,railZ+frameDepth/2+0.005,
+          railW*0.32,h*0.82,0.012,'#94a3b8',{edges:false});
+        put(side*railX,h*0.51,railZ+frameDepth/2+0.025,
+          railW*0.9,0.13,0.055,'#475569');
+      }
+      put(0,h-0.045,railZ,w-railW*2,0.09,frameDepth,'#273344');
+      const screenW = Math.min(0.56,w*0.82), screenH = screenW*0.60;
+      const screenZ = railZ+frameDepth/2+0.055;
+      put(0,h*0.79,railZ,w-railW*2,0.035,frameDepth*0.55,'#273344');
+      put(0,h*0.79,screenZ-0.035,0.10,0.15,0.08,'#475569');
+      put(0,h*0.79,screenZ,screenW,screenH,0.035,'#0f172a');
+      put(0,h*0.79,screenZ+0.021,screenW*0.93,screenH*0.88,0.008,'#38bdf8',{edges:false});
+    }
+
     if (def.symbol === 'mat') {
       const edgeCol = def.id === 'wahoo-floormat' ? [0.01, 0.52, 0.78] : [0.22, 0.28, 0.36];
       put(0, Math.max(h / 2, 0.004), 0, w, Math.max(h, 0.008), dp, '#334155', {
@@ -891,19 +976,17 @@
       put(axle + 1.02*xs, 0.0215*ys, 0, 0.255*xs, 0.035*ys, 0.14*zs, '#475569');
       addBikeMesh(b, along(axle + 0.51*xs), 0.035*ys, yaw, scale, isSel, window.GR_Bike.getMesh(true));
     } else if (def.symbol === 'speediance') {
-      const tz = -dp / 2 + 0.185;
-      put(0, h / 2, tz, w, h, 0.37, '#1e293b');
-      put(-w / 2 + 0.055, h * 0.48, tz + 0.18, 0.07, h * 0.92, 0.045, '#94a3b8');
-      put( w / 2 - 0.055, h * 0.48, tz + 0.18, 0.07, h * 0.92, 0.045, '#94a3b8');
-      put(0, 1.38, tz + 0.21, 0.56, 0.34, 0.035, '#0f172a');
-      put(0, 1.38, tz + 0.23, 0.52, 0.30, 0.01, '#38bdf8', { edges: false });
-      put(0, 0.032, 0.185, w, 0.064, dp - 0.37, '#334155');
-      put(0, 0.066, 0.185, w - 0.08, 0.008, dp - 0.44, '#475569', { edges: false });
+      putSpeedianceFrame();
+      const baseDepth = Math.min(0.37,dp*0.45);
+      const deckDepth = dp-baseDepth;
+      put(0,0.05,-dp/2+baseDepth/2,w,0.10,baseDepth,'#273344');
+      put(0,0.032,baseDepth/2,w,0.064,deckDepth,'#334155');
+      put(0,0.067,baseDepth/2,w*0.9,0.006,deckDepth*0.93,'#475569',{edges:false});
     } else if (def.symbol === 'speediance-folded') {
-      put(0, h / 2, 0, w, h, dp, '#1e293b');
-      put(0, 1.38, dp / 2 + 0.02, 0.56, 0.34, 0.035, '#0f172a');
-      put(0, 1.38, dp / 2 + 0.04, 0.52, 0.30, 0.01, '#38bdf8', { edges: false });
-      put(0, 0.44, dp / 2 + 0.035, w - 0.02, 0.84, 0.06, '#334155');
+      putSpeedianceFrame();
+      put(0,0.05,0,w,0.10,dp,'#273344');
+      // Folded platform sits at the front, leaving the upper frame open.
+      put(0,h*0.27,dp/2-0.035,w*0.96,h*0.49,0.07,'#334155');
     } else if (def.symbol === 'bench') {
       put(0, 0.04, -dp / 2 + 0.12, w + 0.08, 0.06, 0.06, '#1e293b');
       put(0, 0.04,  dp / 2 - 0.12, w + 0.08, 0.06, 0.06, '#1e293b');

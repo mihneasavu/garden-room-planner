@@ -922,7 +922,16 @@
       ctx.strokeRect(-hw - 26, -hd - 26, drawW + 52, drawD + 52);
     }
 
-    if (sym === 'road-bike') {
+    if (sym === 'wall-shelf') {
+      ctx.fillStyle = '#d9b98c';
+      ctx.strokeStyle = isSel ? '#2563eb' : '#8b633d';
+      ctx.lineWidth = lw;
+      ctx.fillRect(-hw,-hd,drawW,drawD);
+      ctx.strokeRect(-hw,-hd,drawW,drawD);
+      ctx.fillStyle = '#80664b';
+      ctx.fillRect(-hw+drawW*0.18,-hd,16,drawD);
+      ctx.fillRect(hw-drawW*0.18-16,-hd,16,drawD);
+    } else if (sym === 'road-bike') {
       ctx.fillStyle = 'rgba(225,29,72,0.08)';
       ctx.strokeStyle = isSel ? '#2563eb' : '#e11d48';
       ctx.lineWidth = lw;
@@ -997,15 +1006,11 @@
 
       // Pin/prong indicator ticks
       ctx.fillStyle = def.color;
-      if (sym === 'socket-double' || sym === 'socket-usb' || sym === 'socket-outdoor') {
+      if (sym === 'socket-double' || sym === 'socket-outdoor') {
         ctx.beginPath();
         ctx.arc(-drawW * 0.24, 0, 12, 0, Math.PI * 2);
         ctx.arc( drawW * 0.24, 0, 12, 0, Math.PI * 2);
         ctx.fill();
-        if (sym === 'socket-usb') {
-          ctx.fillStyle = '#0284c7';
-          ctx.fillRect(-10, -8, 20, 16);
-        }
       } else if (sym === 'data') {
         ctx.fillRect(-18, -14, 36, 28);
       } else {
@@ -1113,6 +1118,23 @@
     ctx.translate(it.x, it.y);
     ctx.rotate((it.rot || 0) * Math.PI / 180);
 
+    if (def.symbol === 'speediance' || def.symbol === 'speediance-folded') {
+      // Speediance specifies at least 100 mm behind the machine.
+      ctx.save();
+      ctx.fillStyle = 'rgba(14,165,233,0.18)';
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = lw;
+      ctx.fillRect(-hw,-hh-100,it.width,100);
+      ctx.strokeRect(-hw,-hh-100,it.width,100);
+      if (isSel && s.showLabels) {
+        ctx.font = '600 ' + Math.max(11/this.zoom,35) + 'px system-ui, sans-serif';
+        ctx.fillStyle = '#0369a1';
+        ctx.textAlign = 'left';
+        ctx.fillText('Rear gap ≥ 100 mm',hw+70,-hh-40);
+      }
+      ctx.restore();
+    }
+
     // Subtle soft drop shadow (skip for thin floor mats)
     if (!def.isMat) {
       ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
@@ -1216,10 +1238,16 @@
       // Optional dashed exercise clearance zone (when selected or swings/guides enabled)
       if (isSel || s.showSwings) {
         ctx.save();
-        ctx.strokeStyle = isSel ? 'rgba(37, 99, 235, 0.45)' : 'rgba(100, 116, 139, 0.30)';
+        ctx.strokeStyle = isSel ? '#b45309' : 'rgba(180,83,9,0.55)';
         ctx.lineWidth = lw * 0.8;
         ctx.setLineDash([48, 36]);
         ctx.strokeRect(-hw - 610, -hh, it.width + 1220, it.depth + 915);
+        if (isSel && s.showLabels) {
+          ctx.font = '600 ' + Math.max(11/this.zoom,35) + 'px system-ui, sans-serif';
+          ctx.fillStyle = '#92400e';
+          ctx.textAlign = 'center';
+          ctx.fillText('Optional exercise area',0,hh+915+Math.max(14/this.zoom,45));
+        }
         ctx.restore();
       }
       // Flip-down standing platform (full 690 × 1220 mm footprint)
@@ -1694,4 +1722,34 @@
   };
 
   window.GR_Renderer2D = Renderer2D;
+
+  // Render a complete, clean plan independently of the live camera and selection.
+  Renderer2D.prototype.exportPlanCanvas = function () {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1800;
+    canvas.height = 1200;
+    const state = this.store.state;
+    const view = Object.create(Renderer2D.prototype);
+    view.canvas = canvas;
+    view.ctx = canvas.getContext('2d');
+    view.width = canvas.width;
+    view.height = canvas.height;
+    view.dpr = 1;
+    view.cb = {};
+    view.store = {
+      state: Object.assign({},state,{ settings:Object.assign({},state.settings,{
+        showGrid:false, showRulers:false, showDims:true, showLabels:true,
+        showFurniture:true, showCeiling:true, showHeights:true
+      }) }),
+      selectedId:null,
+      getSelected:() => null
+    };
+    view.camX = state.room.extWidth/2;
+    view.camY = state.room.extDepth/2;
+    view.zoom = Math.min((canvas.width-360)/state.room.extWidth,
+      (canvas.height-280)/state.room.extDepth);
+    view._createPatterns();
+    view.render();
+    return canvas;
+  };
 })();

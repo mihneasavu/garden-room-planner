@@ -253,6 +253,10 @@
     doorPctLabel.textContent = s.doorOpenPct + '%';
     $('frameSpacing').value = String(s.frameSpacing || 400);
     $('framingNote').classList.toggle('hidden',!s.showFraming);
+    const lightsHidden = !s.showCeiling && Store.state.items.some(it =>
+      window.GR_getCatalogItem(it.catalogId)?.mount === 'ceiling');
+    $('showLights2D').classList.toggle('hidden',!lightsHidden);
+    $('showLights3D').classList.toggle('hidden',!lightsHidden);
     bar2D.classList.toggle('offset-ruler', !!s.showRulers);
   }
 
@@ -592,6 +596,10 @@
     doorPctLabel.textContent = val + '%';
     Store.updateSettings({ doorOpenPct: val });
   });
+  ['showLights2D','showLights3D'].forEach(id => {
+    $(id).addEventListener('click',() => Store.updateSettings({showCeiling:true}));
+  });
+  $('gridDownlights').addEventListener('click',() => Store.gridDownlights());
   $('frameSpacing').addEventListener('change',function () {
     Store.updateSettings({ frameSpacing:Number(this.value) });
   });
@@ -679,6 +687,41 @@
   });
 
   // Save / Load JSON / Sample / Clear
+  const planDialog = $('planExportDialog');
+  $('btnPlanExport').addEventListener('click',function () {
+    $('exportMessage').textContent = '';
+    planDialog.showModal();
+  });
+  $('closePlanExport').addEventListener('click',() => planDialog.close());
+  function planData() {
+    return window.GR_PlanExport.report(Store.state,window.GR_getCatalogItem);
+  }
+  $('exportPdf').addEventListener('click',function () {
+    const win = window.open('','_blank');
+    if (!win) {
+      $('exportMessage').textContent = 'Allow pop-ups to open the print report.';
+      return;
+    }
+    try {
+      window.GR_PlanExport.printReport(r2d.exportPlanCanvas(),planData(),$('exportSchedule').checked,win);
+      planDialog.close();
+    } catch (err) {
+      win.close();
+      $('exportMessage').textContent = 'Could not prepare report: ' + err.message;
+    }
+  });
+  $('exportPng').addEventListener('click',function () {
+    try {
+      const data = planData();
+      const canvas = window.GR_PlanExport.imageReport(r2d.exportPlanCanvas(),data,$('exportSchedule').checked);
+      window.GR_PlanExport.downloadPNG(canvas);
+      $('exportMessage').textContent = $('exportSchedule').checked && data.rows.length > 100
+        ? 'PNG includes the first 100 items. Use PDF for the complete schedule.'
+        : 'PNG download prepared.';
+    } catch (err) {
+      $('exportMessage').textContent = 'Could not prepare image: ' + err.message;
+    }
+  });
   $('btnExport').addEventListener('click', function () {
     const blob = new Blob([Store.exportJSON()], { type: 'application/json' });
     const url = URL.createObjectURL(blob);

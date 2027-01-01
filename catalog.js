@@ -174,22 +174,6 @@
       description: 'UK 2-gang switched 13A socket (standard height 300 mm)',
     },
     {
-      id: 'socket-double-usb',
-      name: 'Double Socket + USB',
-      shortLabel: '2G+U',
-      category: 'electrical',
-      mount: 'wall-interior',
-      width: 146,
-      height: 86,
-      depth: 28,
-      elevation: 1100,
-      color: '#c2410c',
-      symbol: 'socket-usb',
-      mesh: 'socket',
-      defaults: { circuit: 'Sockets', outlets: 2 },
-      description: 'Worktop/desk height 2-gang socket with USB charging',
-    },
-    {
       id: 'socket-single',
       name: 'Single Socket (13A)',
       shortLabel: '1G',
@@ -488,7 +472,7 @@
       symbol: 'speediance',
       mesh: 'speediance',
       defaults: { folded: false },
-      description: 'Gym Monster 3 / 3S unfolded (690×1220×1850 mm) with dashed exercise clearance guide',
+      description: 'Gym Monster 3 / 3S unfolded. Blue rear gap ≥100 mm per manual; amber dashed exercise area is an estimate.',
     },
     {
       id: 'speediance-gm3-folded',
@@ -561,6 +545,22 @@
     // LAYOUT & FIXTURES (floor placeholders — user will expand this list!)
     // -----------------------------------------------------------------------
     {
+      id: 'wall-shelf',
+      name: 'Wall Shelf',
+      shortLabel: 'Shelf',
+      category: 'furniture',
+      mount: 'wall-interior',
+      width: 1000,
+      height: 160,
+      depth: 300,
+      elevation: 1200,
+      color: '#b48a5a',
+      symbol: 'wall-shelf',
+      mesh: 'wall-shelf',
+      defaults: {},
+      description: 'Wall shelf with brackets. Height includes brackets; elevation is the bottom of the assembly.',
+    },
+    {
       id: 'desk-1600',
       name: 'Desk / Workbench (1600×750)',
       shortLabel: 'Desk',
@@ -615,6 +615,8 @@
   for (const item of window.GR_CATALOG) {
     window.GR_CATALOG_MAP[item.id] = item;
   }
+  // Older layouts may still reference the former USB variant.
+  window.GR_CATALOG_MAP['socket-double-usb'] = window.GR_CATALOG_MAP['socket-double'];
 
   window.GR_getCatalogItem = function (id) {
     return window.GR_CATALOG_MAP[id] || null;

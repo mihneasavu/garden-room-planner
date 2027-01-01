@@ -27,6 +27,16 @@ removed for the direct-drive trainer.
   - MeacoCool Pro portable AC units (`9k/10k` & `12k` BTU) with dynamic `Ø150 mm` rear exhaust duct and through-wall vent sleeve
 - **Persistence**: Local auto-save (`localStorage`), undo/redo (`Ctrl+Z` / `Ctrl+Y`), and JSON export/import.
 
+## Plan export
+
+Choose **Export plan** for a PNG or a print-ready report. The PDF option opens
+the browser print dialog, where you can select Save as PDF. Both include the
+full fitted 2D plan and room dimensions. The optional item schedule includes
+dimensions, locations and elevations. PNG schedules show up to 100 items;
+the PDF report includes the complete schedule. The diagram is fitted to the
+page and is not a calibrated print scale. JSON remains available for restoring
+the editable layout.
+
 ## Framing view
 
 In **3D**, select **Framing** to see the wall and suspended timber floor layout.
